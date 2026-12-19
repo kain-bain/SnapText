@@ -1,0 +1,32 @@
+# Virtual environments (Linux in WSL home, Windows in .venv-win)
+.venv/
+.venv-win/
+.venv-linux/
+venv/
+
+# Python build/cache artifacts
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+build/
+dist/
+
+# Packaging output
+packaging/build/
+packaging/output/
+
+# Local test/generated artifacts
+bench_out/
+shots/
+*.log
+.env
+
+# OS / editor noise
+Thumbs.db
+Desktop.ini
+.DS_Store
+.vscode/
+.idea/
