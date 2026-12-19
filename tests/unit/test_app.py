@@ -10,11 +10,13 @@ import pytest
 pytest.importorskip("PySide6")
 
 from PySide6.QtCore import QObject, Signal  # noqa: E402
+from PySide6.QtWidgets import QSystemTrayIcon  # noqa: E402
 
 from snaptext.app import AppController  # noqa: E402
 from snaptext.config import Settings, load_settings, save_settings  # noqa: E402
 from snaptext.services.hotkey import HotkeyService  # noqa: E402
 from snaptext.services.hotkey_spec import MOD_NOREPEAT, parse_hotkey  # noqa: E402
+from snaptext.services.pipeline import ExtractionResult, ExtractionTimings  # noqa: E402
 from snaptext.services.settings import SettingsService  # noqa: E402
 from snaptext.ui.tray import TrayIcon  # noqa: E402
 
@@ -74,6 +76,7 @@ class FakeTray(TrayIcon):
 
 class FakeCaptureFlow(QObject):
     error = Signal(str)
+    selection_made = Signal(object)
 
     def __init__(self) -> None:
         super().__init__()
@@ -88,6 +91,26 @@ class FakeCaptureFlow(QObject):
         self.cancel_calls += 1
 
 
+class FakePipeline(QObject):
+    busy_changed = Signal(bool)
+    succeeded = Signal(object)
+    empty = Signal(object)
+    failed = Signal(str)
+
+    def __init__(self, *, accept: bool = True) -> None:
+        super().__init__()
+        self.accept = accept
+        self.submissions: list[tuple[object, Settings]] = []
+        self.close_calls = 0
+
+    def submit(self, selection: object, settings: Settings) -> bool:
+        self.submissions.append((selection, settings))
+        return self.accept
+
+    def close(self) -> None:
+        self.close_calls += 1
+
+
 def _make_controller(
     qt_app,
     tmp_path: Path,
@@ -96,6 +119,7 @@ def _make_controller(
     prompt=None,
     startup: FakeStartup | None = None,
     capture_flow: FakeCaptureFlow | None = None,
+    pipeline: FakePipeline | None = None,
     clock=None,
 ):
     path = tmp_path / "settings.json"
@@ -115,6 +139,7 @@ def _make_controller(
         prompt_hotkey=prompt,
         startup_module=startup or FakeStartup(),
         capture_flow=capture_flow,
+        pipeline=pipeline,
         **kwargs,
     )
     return controller, tray, service, hotkey, path
@@ -312,3 +337,114 @@ def test_shutdown_unregisters_hotkey(qt_app, tmp_path: Path) -> None:
     mods, vk = parse_hotkey(TEST_A)
     assert _user32().RegisterHotKey(None, 0x6B25, mods | MOD_NOREPEAT, vk)
     _unblock_hotkey(0x6B25)
+
+
+def test_selection_is_submitted_to_pipeline_with_current_settings(qt_app, tmp_path: Path) -> None:
+    flow = FakeCaptureFlow()
+    pipeline = FakePipeline()
+    settings = Settings(hotkey=TEST_A, notifications=False)
+    controller, tray, service, hotkey, path = _make_controller(
+        qt_app, tmp_path, settings, capture_flow=flow, pipeline=pipeline
+    )
+    selection = object()
+    try:
+        controller.start()
+        assert controller.pipeline is pipeline
+        flow.selection_made.emit(selection)
+        assert pipeline.submissions == [(selection, controller.settings)]
+        controller.apply_settings(replace(controller.settings, private_clipboard=True))
+        flow.selection_made.emit(selection)
+        assert pipeline.submissions[1][1].private_clipboard is True
+    finally:
+        controller.shutdown()
+        controller.shutdown()
+    assert pipeline.close_calls == 1
+    assert flow.cancel_calls == 1
+
+
+def test_pipeline_busy_state_toggles_tray_capture(qt_app, tmp_path: Path) -> None:
+    flow = FakeCaptureFlow()
+    pipeline = FakePipeline()
+    settings = Settings(hotkey=TEST_A, notifications=False)
+    controller, tray, service, hotkey, path = _make_controller(
+        qt_app, tmp_path, settings, capture_flow=flow, pipeline=pipeline
+    )
+    try:
+        controller.start()
+        assert tray.busy is False
+        assert tray.capture_action.isEnabled() is True
+
+        pipeline.busy_changed.emit(True)
+        assert tray.busy is True
+        assert tray.capture_action.isEnabled() is False
+
+        pipeline.busy_changed.emit(False)
+        assert tray.busy is False
+        assert tray.capture_action.isEnabled() is True
+    finally:
+        controller.shutdown()
+
+
+def test_pipeline_notifications_for_success_empty_and_failure(qt_app, tmp_path: Path) -> None:
+    flow = FakeCaptureFlow()
+    pipeline = FakePipeline()
+    settings = Settings(hotkey=TEST_A, notifications=True)
+    controller, tray, service, hotkey, path = _make_controller(
+        qt_app, tmp_path, settings, capture_flow=flow, pipeline=pipeline
+    )
+    try:
+        controller.start()
+
+        pipeline.succeeded.emit(ExtractionResult(text="hello", timings=ExtractionTimings()))
+        assert tray.messages[-1][1] == "Copied 5 characters to the clipboard."
+        assert tray.messages[-1][2] == QSystemTrayIcon.MessageIcon.Information
+
+        pipeline.succeeded.emit(ExtractionResult(text="x", timings=ExtractionTimings()))
+        assert tray.messages[-1][1] == "Copied 1 character to the clipboard."
+
+        pipeline.empty.emit(ExtractionResult(text="", timings=ExtractionTimings()))
+        assert "No text recognized" in tray.messages[-1][1]
+        assert "clipboard unchanged" in tray.messages[-1][1]
+        assert tray.messages[-1][2] == QSystemTrayIcon.MessageIcon.Warning
+
+        pipeline.failed.emit("Windows OCR is unavailable for language 'fr-FR'")
+        assert tray.messages[-1][1] == "Windows OCR is unavailable for language 'fr-FR'"
+        assert tray.messages[-1][2] == QSystemTrayIcon.MessageIcon.Warning
+    finally:
+        controller.shutdown()
+
+
+def test_pipeline_notifications_respect_settings_disabled(qt_app, tmp_path: Path) -> None:
+    flow = FakeCaptureFlow()
+    pipeline = FakePipeline()
+    settings = Settings(hotkey=TEST_A, notifications=False)
+    controller, tray, service, hotkey, path = _make_controller(
+        qt_app, tmp_path, settings, capture_flow=flow, pipeline=pipeline
+    )
+    selection = object()
+    try:
+        controller.start()
+        pipeline.succeeded.emit(ExtractionResult(text="hello", timings=ExtractionTimings()))
+        pipeline.empty.emit(ExtractionResult(text="", timings=ExtractionTimings()))
+        pipeline.failed.emit("boom")
+        flow.error.emit("capture failed")
+        flow.selection_made.emit(selection)
+        assert tray.messages == []
+        assert len(pipeline.submissions) == 1
+    finally:
+        controller.shutdown()
+
+
+def test_selection_rejected_by_pipeline_does_not_notify(qt_app, tmp_path: Path) -> None:
+    flow = FakeCaptureFlow()
+    pipeline = FakePipeline(accept=False)
+    settings = Settings(hotkey=TEST_A, notifications=True)
+    controller, tray, service, hotkey, path = _make_controller(
+        qt_app, tmp_path, settings, capture_flow=flow, pipeline=pipeline
+    )
+    try:
+        controller.start()
+        flow.selection_made.emit(object())
+        assert tray.messages == []
+    finally:
+        controller.shutdown()

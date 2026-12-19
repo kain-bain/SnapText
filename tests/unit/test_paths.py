@@ -33,6 +33,7 @@ def test_env_overrides_take_precedence(tmp_path: Path, clean_env: pytest.MonkeyP
     assert paths.config_file() == tmp_path / "cfg" / "settings.json"
     assert paths.database_file() == tmp_path / "data" / "history.db"
     assert paths.log_file() == tmp_path / "logs" / "snaptext.log"
+    assert paths.perf_log_file() == tmp_path / "data" / "perf.jsonl"
 
 
 def test_xdg_locations_on_linux(tmp_path: Path, clean_env: pytest.MonkeyPatch) -> None:

@@ -5,11 +5,12 @@ from __future__ import annotations
 import logging
 import time
 from collections.abc import Callable
+from dataclasses import replace
 from typing import Any
 
 from PySide6.QtCore import QObject, Signal
 
-from snaptext.core.capture import CaptureFrame, CaptureService
+from snaptext.core.capture import CaptureFrame, CaptureService, SelectionResult
 from snaptext.ui.overlay import OverlaySession
 
 logger = logging.getLogger(__name__)
@@ -47,7 +48,9 @@ class CaptureFlow(QObject):
         self._clock = clock
         self._latency_sink = latency_sink
         self._session: Any | None = None
-        self._pending_hotkey_at: float | None = None
+        self._pending_latency_start: float | None = None
+        self._session_hotkey_at: float | None = None
+        self._session_overlay_latency_ms: float | None = None
         self._last_latency_ms: float | None = None
 
     @property
@@ -66,6 +69,7 @@ class CaptureFlow(QObject):
         """
         if self._session is not None:
             return False
+        explicit_hotkey_at = hotkey_at
         if hotkey_at is None:
             hotkey_at = self._clock()
 
@@ -82,15 +86,16 @@ class CaptureFlow(QObject):
             return False
 
         self._session = session
-        self._pending_hotkey_at = float(hotkey_at)
+        self._session_hotkey_at = explicit_hotkey_at
+        self._pending_latency_start = float(hotkey_at)
+        self._session_overlay_latency_ms = None
         session.selected.connect(self._on_selected)
         session.cancelled.connect(self._on_cancelled)
         session.first_painted.connect(self._on_first_painted)
         try:
             session.start()
         except Exception as exc:
-            self._session = None
-            self._pending_hotkey_at = None
+            self._clear_session()
             try:
                 session.cancel()
             except Exception:
@@ -106,19 +111,25 @@ class CaptureFlow(QObject):
             return
         session.cancel()
         if self._session is session:
-            self._session = None
-            self._pending_hotkey_at = None
+            self._clear_session()
             self.cancelled.emit()
 
     def close(self) -> None:
         self.cancel()
 
+    def _clear_session(self) -> None:
+        self._session = None
+        self._pending_latency_start = None
+        self._session_hotkey_at = None
+        self._session_overlay_latency_ms = None
+
     def _on_first_painted(self) -> None:
-        if self._session is None or self._pending_hotkey_at is None:
+        if self._session is None or self._pending_latency_start is None:
             return
-        latency_ms = max(0.0, (self._clock() - self._pending_hotkey_at) * 1000.0)
-        self._pending_hotkey_at = None
+        latency_ms = max(0.0, (self._clock() - self._pending_latency_start) * 1000.0)
+        self._pending_latency_start = None
         self._last_latency_ms = latency_ms
+        self._session_overlay_latency_ms = latency_ms
         logger.info("hotkey -> overlay visible: %.1f ms", latency_ms)
         if self._latency_sink is not None:
             try:
@@ -130,15 +141,23 @@ class CaptureFlow(QObject):
     def _on_selected(self, selection: Any) -> None:
         if self._session is None:
             return
-        self._session = None
-        self._pending_hotkey_at = None
+        hotkey_at = self._session_hotkey_at
+        overlay_latency_ms = self._session_overlay_latency_ms
+        released_at = self._clock()
+        if isinstance(selection, SelectionResult):
+            selection = replace(
+                selection,
+                hotkey_at=hotkey_at,
+                released_at=released_at,
+                overlay_latency_ms=overlay_latency_ms,
+            )
+        self._clear_session()
         self.selection_made.emit(selection)
 
     def _on_cancelled(self) -> None:
         if self._session is None:
             return
-        self._session = None
-        self._pending_hotkey_at = None
+        self._clear_session()
         self.cancelled.emit()
 
     def _report_error(self, message: str) -> None:

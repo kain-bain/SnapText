@@ -219,15 +219,18 @@ Instrument the pipeline the same way the PoC does; write a local-only perf log w
 
 ## 8. Phase 4 — OCR pipeline and clipboard
 
-- [ ] **P4-01** `pipeline.py`: orchestrate capture → crop → preprocess → OCR → clipboard.
-- [ ] **P4-02** Run preprocess + OCR on a `QThreadPool` worker; keep the UI responsive; show a busy state.
-- [ ] **P4-03** Handle empty results: distinct feedback, clipboard untouched.
-- [ ] **P4-04** Success/failure notification (tray balloon or lightweight toast) per settings.
-- [ ] **P4-05** Wire the private-clipboard option into `ClipboardService`.
-- [ ] **P4-06** End-to-end timing instrumentation and optional perf log.
-- [ ] **P4-07** Graceful handling of missing engine / missing language pack, with a clear message.
+- [x] **P4-01** `pipeline.py`: orchestrate capture → crop → preprocess → OCR → clipboard.
+- [x] **P4-02** Run preprocess + OCR on a `QThreadPool` worker; keep the UI responsive; show a busy state.
+- [x] **P4-03** Handle empty results: distinct feedback, clipboard untouched.
+- [x] **P4-04** Success/failure notification (tray balloon or lightweight toast) per settings.
+- [x] **P4-05** Wire the private-clipboard option into `ClipboardService`.
+- [x] **P4-06** End-to-end timing instrumentation and optional perf log.
+- [x] **P4-07** Graceful handling of missing engine / missing language pack, with a clear message.
 
 *Done when:* a full hotkey-to-clipboard run works end to end within the performance budget, with no UI freeze.
+- Verified on the Windows host: synthetic selection release → clipboard 162–271 ms warm/cold
+  (budget ≤700 ms p50), full hotkey → overlay → drag → clipboard smoke 541 ms (overlay visible
+  at ~297 ms), worker off the GUI thread, no UI freeze.
 
 ---
 

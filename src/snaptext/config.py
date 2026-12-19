@@ -46,6 +46,7 @@ class Settings:
     store_thumbnails: bool = False
     close_to_tray: bool = True
     minimize_to_tray: bool = True
+    perf_log: bool = False
 
 
 def _str(value: Any, default: str) -> str:
@@ -114,6 +115,7 @@ def _coerce_settings(data: dict[str, Any]) -> Settings:
         store_thumbnails=_bool(data.get("store_thumbnails"), defaults.store_thumbnails),
         close_to_tray=_bool(data.get("close_to_tray"), defaults.close_to_tray),
         minimize_to_tray=_bool(data.get("minimize_to_tray"), defaults.minimize_to_tray),
+        perf_log=_bool(data.get("perf_log"), defaults.perf_log),
     )
 
 

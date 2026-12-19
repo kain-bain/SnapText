@@ -19,6 +19,7 @@ APP_DIR_NAME = "SnapText"
 CONFIG_FILE_NAME = "settings.json"
 DATABASE_FILE_NAME = "history.db"
 LOG_FILE_NAME = "snaptext.log"
+PERF_LOG_FILE_NAME = "perf.jsonl"
 
 
 def _home() -> Path:
@@ -74,6 +75,11 @@ def database_file() -> Path:
 
 def log_file() -> Path:
     return log_dir() / LOG_FILE_NAME
+
+
+def perf_log_file() -> Path:
+    """Optional local-only JSON Lines performance log."""
+    return data_dir() / PERF_LOG_FILE_NAME
 
 
 def ensure_dir(path: Path) -> Path:

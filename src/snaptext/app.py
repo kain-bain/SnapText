@@ -19,6 +19,7 @@ from snaptext.services import startup as startup_service
 from snaptext.services.capture_flow import CaptureFlow
 from snaptext.services.hotkey import HotkeyError, HotkeyService
 from snaptext.services.hotkey_spec import register_with_prompt
+from snaptext.services.pipeline import ExtractionResult, PipelineService
 from snaptext.services.settings import SettingsService
 from snaptext.ui.tray import TrayIcon
 
@@ -45,6 +46,7 @@ class AppController(QObject):
         prompt_hotkey: PromptFn | None = None,
         startup_module: Any = startup_service,
         capture_flow: CaptureFlow | None = None,
+        pipeline: PipelineService | None = None,
         clock: Callable[[], float] = time.perf_counter,
     ) -> None:
         super().__init__(tray)
@@ -56,6 +58,7 @@ class AppController(QObject):
         self._startup = startup_module
         self._startup_error: str | None = None
         self._capture_flow = capture_flow
+        self._pipeline = pipeline
         self._clock = clock
         self._shutdown = False
 
@@ -64,7 +67,14 @@ class AppController(QObject):
         tray.settings_requested.connect(self._on_settings_requested)
         hotkey_service.triggered.connect(self._on_hotkey_triggered)
         if capture_flow is not None:
-            capture_flow.error.connect(self._notify)
+            capture_flow.error.connect(self._on_flow_error)
+            if pipeline is not None:
+                capture_flow.selection_made.connect(self._on_selection_made)
+        if pipeline is not None:
+            pipeline.busy_changed.connect(tray.set_busy)
+            pipeline.succeeded.connect(self._on_extraction_succeeded)
+            pipeline.empty.connect(self._on_extraction_empty)
+            pipeline.failed.connect(self._on_pipeline_failed)
 
     @property
     def settings_service(self) -> SettingsService:
@@ -85,6 +95,10 @@ class AppController(QObject):
     @property
     def capture_flow(self) -> CaptureFlow | None:
         return self._capture_flow
+
+    @property
+    def pipeline(self) -> PipelineService | None:
+        return self._pipeline
 
     @property
     def startup_error(self) -> str | None:
@@ -126,6 +140,8 @@ class AppController(QObject):
         self._shutdown = True
         if self._capture_flow is not None:
             self._capture_flow.cancel()
+        if self._pipeline is not None:
+            self._pipeline.close()
         self._hotkey.close()
 
     def _apply_hotkey(self, spec: str) -> str | None:
@@ -154,11 +170,36 @@ class AppController(QObject):
         if changed:
             logger.info("launch-at-startup %s", "enabled" if enabled else "disabled")
 
-    def _notify(self, message: str) -> None:
+    def _notify(
+        self,
+        message: str,
+        icon: QSystemTrayIcon.MessageIcon = QSystemTrayIcon.MessageIcon.Information,
+    ) -> None:
         if self.settings.notifications:
-            self._tray.showMessage(
-                "SnapText", message, QSystemTrayIcon.MessageIcon.Information, 5000
-            )
+            self._tray.showMessage("SnapText", message, icon, 5000)
+
+    def _on_flow_error(self, message: str) -> None:
+        self._notify(message, QSystemTrayIcon.MessageIcon.Warning)
+
+    def _on_selection_made(self, selection: Any) -> None:
+        if self._pipeline is None:
+            return
+        if not self._pipeline.submit(selection, self.settings):
+            logger.warning("extraction was not queued")
+
+    def _on_pipeline_failed(self, message: str) -> None:
+        self._notify(message, QSystemTrayIcon.MessageIcon.Warning)
+
+    def _on_extraction_empty(self, _result: ExtractionResult) -> None:
+        logger.info("extraction produced no text; clipboard unchanged")
+        self._notify(
+            "No text recognized in the selection — clipboard unchanged.",
+            QSystemTrayIcon.MessageIcon.Warning,
+        )
+
+    def _on_extraction_succeeded(self, result: ExtractionResult) -> None:
+        count = len(result.text)
+        self._notify(f"Copied {count} character{'s' if count != 1 else ''} to the clipboard.")
 
     def _prompt_for_hotkey(self, message: str) -> str | None:
         text, ok = QInputDialog.getText(None, "SnapText — Hotkey", message)
@@ -206,6 +247,7 @@ def main(argv: list[str] | None = None) -> int:
     settings_service = SettingsService()
     hotkey_service = HotkeyService()
     capture_flow = CaptureFlow(CaptureService())
+    pipeline = PipelineService()
     tray = TrayIcon(app)
     controller = AppController(
         app,
@@ -213,6 +255,7 @@ def main(argv: list[str] | None = None) -> int:
         settings_service,
         hotkey_service,
         capture_flow=capture_flow,
+        pipeline=pipeline,
     )
     tray.show()
     guard.activated.connect(

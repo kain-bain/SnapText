@@ -92,6 +92,9 @@ class SelectionResult:
     y: int
     width: int
     height: int
+    hotkey_at: float | None = None
+    released_at: float | None = None
+    overlay_latency_ms: float | None = None
 
     @property
     def rect(self) -> tuple[int, int, int, int]:

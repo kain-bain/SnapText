@@ -13,12 +13,14 @@ region, and the recognized text is copied to the clipboard automatically. All OC
 
 ## Status
 
-Phases 1–3 implemented: project foundation (configuration, paths, logging, preprocessing, layout
+Phases 1–4 implemented: project foundation (configuration, paths, logging, preprocessing, layout
 reconstruction, OCR engines, clipboard), tray icon and menu, global hotkey with conflict recovery,
-launch-at-startup toggle, close/minimize-to-tray hooks, plus virtual-desktop capture, per-screen
-selection overlays with mixed-DPI coordinate mapping, and hotkey-to-overlay latency logging.
-Remaining phases (OCR pipeline, main window, history, settings dialog, packaging) follow the task
-list in `implementation.md`.
+launch-at-startup toggle, close/minimize-to-tray hooks, virtual-desktop capture, per-screen
+selection overlays with mixed-DPI coordinate mapping, hotkey-to-overlay latency logging, and the
+threaded capture → crop → preprocess → OCR → clipboard pipeline with busy state, notifications,
+missing-engine messages, timing logs, and optional local `perf.jsonl`.
+Remaining phases (main window, history, settings dialog, packaging) follow the task list in
+`implementation.md`.
 
 ## Repository layout
 
@@ -41,13 +43,14 @@ src/snaptext/         Application package
     hotkey_spec.py    Hotkey parsing/formatting and conflict-prompt loop
     settings.py       Live settings load/persist/change notifications
     startup.py        Per-user HKCU Run key with verification
-    pipeline.py       Capture → OCR → clipboard (Phase 4)
+    perf.py           Optional local-only JSON Lines performance log
+    pipeline.py       Capture → preprocess → OCR worker → clipboard + timing
     history.py        SQLite history (Phase 6)
   ui/                 PySide6 windows and tray
     overlay.py        Per-screen frameless selection overlays
     tray.py           Tray icon/menu + close/minimize-to-tray behavior
 tests/unit/           Fast cross-platform unit tests (+ Windows-only Qt/hotkey tests)
-tests/integration/    Real OCR engine tests (Windows)
+tests/integration/    Real OCR engine and Windows pipeline tests (Windows)
 ```
 
 ## Development environment

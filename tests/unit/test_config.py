@@ -23,6 +23,7 @@ def test_defaults_match_locked_decisions() -> None:
     assert s.launch_at_startup is False
     assert s.close_to_tray is True
     assert s.minimize_to_tray is True
+    assert s.perf_log is False
 
 
 def test_missing_file_returns_defaults(tmp_path: Path) -> None:
@@ -50,6 +51,7 @@ def test_save_and_load_round_trip(tmp_path: Path) -> None:
         store_thumbnails=True,
         close_to_tray=False,
         minimize_to_tray=False,
+        perf_log=True,
     )
     save_settings(original, path)
     assert load_settings(path) == original
