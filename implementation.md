@@ -170,18 +170,18 @@ Instrument the pipeline the same way the PoC does; write a local-only perf log w
 
 ## 5. Phase 1 — Project foundation
 
-- [ ] **P1-01** `git init`, `.gitignore`, `LICENSE`, `README.md`.
-- [ ] **P1-02** `pyproject.toml`: deps (`PySide6`, `mss`, `Pillow`, `pytesseract` optional, `winrt-*`), dev deps (`pytest`, `pytest-qt`, `ruff`), Python ≥ 3.10.
-- [ ] **P1-03** Create the `src/snaptext` package skeleton from §3.1.
-- [ ] **P1-04** Port `preprocess` (variants, scale, auto-invert, Otsu) with unit tests on golden images.
-- [ ] **P1-05** Port `layout_lines` with unit tests on synthetic word boxes.
-- [ ] **P1-06** Port the OCR engines behind `core/ocr/base.py`, plus an engine factory with availability detection.
-- [ ] **P1-07** Port the clipboard logic into `ClipboardService` (Qt path + Win32 private path).
-- [ ] **P1-08** Implement `config.py` + `paths.py` (versioned JSON in `%APPDATA%\SnapText`).
-- [ ] **P1-09** Implement logging (rotating file in `%LOCALAPPDATA%\SnapText\logs`).
-- [ ] **P1-10** Single-instance guard (`QLocalServer` or named mutex) that surfaces the existing window.
-- [ ] **P1-11** App bootstrap: `QApplication`, tray placeholder, clean quit.
-- [ ] **P1-12** CI on `windows-latest`: lint + unit tests.
+- [x] **P1-01** `git init`, `.gitignore`, `LICENSE`, `README.md`.
+- [x] **P1-02** `pyproject.toml`: deps (`PySide6`, `mss`, `Pillow`, `pytesseract` optional, `winrt-*`), dev deps (`pytest`, `pytest-qt`, `ruff`), Python ≥ 3.10.
+- [x] **P1-03** Create the `src/snaptext` package skeleton from §3.1.
+- [x] **P1-04** Port `preprocess` (variants, scale, auto-invert, Otsu) with unit tests on golden images.
+- [x] **P1-05** Port `layout_lines` with unit tests on synthetic word boxes.
+- [x] **P1-06** Port the OCR engines behind `core/ocr/base.py`, plus an engine factory with availability detection.
+- [x] **P1-07** Port the clipboard logic into `ClipboardService` (Qt path + Win32 private path).
+- [x] **P1-08** Implement `config.py` + `paths.py` (versioned JSON in `%APPDATA%\SnapText`).
+- [x] **P1-09** Implement logging (rotating file in `%LOCALAPPDATA%\SnapText\logs`).
+- [x] **P1-10** Single-instance guard (`QLocalServer` or named mutex) that surfaces the existing window.
+- [x] **P1-11** App bootstrap: `QApplication`, tray placeholder, clean quit.
+- [ ] **P1-12** CI on `windows-latest`: lint + unit tests. *(workflow added at `.github/workflows/ci.yml`; check off after first push/run)*
 
 *Done when:* the package imports, tests pass in CI, and the app starts to a tray placeholder.
 
