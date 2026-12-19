@@ -21,6 +21,8 @@ def test_defaults_match_locked_decisions() -> None:
     assert s.store_thumbnails is False
     assert s.private_clipboard is False
     assert s.launch_at_startup is False
+    assert s.close_to_tray is True
+    assert s.minimize_to_tray is True
 
 
 def test_missing_file_returns_defaults(tmp_path: Path) -> None:
@@ -46,6 +48,8 @@ def test_save_and_load_round_trip(tmp_path: Path) -> None:
         history_max_entries=25,
         history_max_age_days=7,
         store_thumbnails=True,
+        close_to_tray=False,
+        minimize_to_tray=False,
     )
     save_settings(original, path)
     assert load_settings(path) == original
@@ -87,6 +91,8 @@ def test_invalid_values_are_coerced_to_defaults(tmp_path: Path) -> None:
                 "history_max_age_days": -5,
                 "keep_layout": "yes",
                 "notifications": 0,
+                "close_to_tray": "no",
+                "minimize_to_tray": 1,
                 "unknown_future_key": 123,
             }
         ),

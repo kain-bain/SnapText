@@ -44,6 +44,8 @@ class Settings:
     history_max_entries: int = 100
     history_max_age_days: int = 30
     store_thumbnails: bool = False
+    close_to_tray: bool = True
+    minimize_to_tray: bool = True
 
 
 def _str(value: Any, default: str) -> str:
@@ -110,6 +112,8 @@ def _coerce_settings(data: dict[str, Any]) -> Settings:
             maximum=3650,
         ),
         store_thumbnails=_bool(data.get("store_thumbnails"), defaults.store_thumbnails),
+        close_to_tray=_bool(data.get("close_to_tray"), defaults.close_to_tray),
+        minimize_to_tray=_bool(data.get("minimize_to_tray"), defaults.minimize_to_tray),
     )
 
 

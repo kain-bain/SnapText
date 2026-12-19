@@ -189,12 +189,12 @@ Instrument the pipeline the same way the PoC does; write a local-only perf log w
 
 ## 6. Phase 2 — Tray and global hotkey
 
-- [ ] **P2-01** Tray icon + menu (Capture, Open, Settings, Quit) with correct enable/disable states.
-- [ ] **P2-02** `HotkeyService` using `RegisterHotKey` and a `QAbstractNativeEventFilter` for `WM_HOTKEY` (no polling).
-- [ ] **P2-03** Conflict handling: detect `ERROR_HOTKEY_ALREADY_REGISTERED` and prompt for another combo.
-- [ ] **P2-04** Register/unregister on settings change and on shutdown.
-- [ ] **P2-05** Startup toggle via `HKCU\...\Run` with verification on next launch.
-- [ ] **P2-06** Close-to-tray behavior and "minimize to tray" setting hook.
+- [x] **P2-01** Tray icon + menu (Capture, Open, Settings, Quit) with correct enable/disable states.
+- [x] **P2-02** `HotkeyService` using `RegisterHotKey` and a `QAbstractNativeEventFilter` for `WM_HOTKEY` (no polling).
+- [x] **P2-03** Conflict handling: detect `ERROR_HOTKEY_ALREADY_REGISTERED` and prompt for another combo.
+- [x] **P2-04** Register/unregister on settings change and on shutdown.
+- [x] **P2-05** Startup toggle via `HKCU\...\Run` with verification on next launch.
+- [x] **P2-06** Close-to-tray behavior and "minimize to tray" setting hook.
 
 *Done when:* the hotkey fires reliably from any app and survives a settings change without restart.
 

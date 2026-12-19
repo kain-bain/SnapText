@@ -8,15 +8,7 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtCore import QCoreApplication  # noqa: E402
-
 from snaptext.single_instance import SingleInstanceGuard, default_server_name  # noqa: E402
-
-
-@pytest.fixture(scope="module")
-def qt_app():
-    app = QCoreApplication.instance() or QCoreApplication([])
-    yield app
 
 
 def test_default_server_name_contains_user(monkeypatch: pytest.MonkeyPatch) -> None:
