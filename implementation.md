@@ -181,7 +181,7 @@ Instrument the pipeline the same way the PoC does; write a local-only perf log w
 - [x] **P1-09** Implement logging (rotating file in `%LOCALAPPDATA%\SnapText\logs`).
 - [x] **P1-10** Single-instance guard (`QLocalServer` or named mutex) that surfaces the existing window.
 - [x] **P1-11** App bootstrap: `QApplication`, tray placeholder, clean quit.
-- [ ] **P1-12** CI on `windows-latest`: lint + unit tests. *(workflow added at `.github/workflows/ci.yml`; check off after first push/run)*
+- [x] **P1-12** CI on `windows-latest`: lint + unit tests.
 
 *Done when:* the package imports, tests pass in CI, and the app starts to a tray placeholder.
 
