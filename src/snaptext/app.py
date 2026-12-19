@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import sys
+import time
 from collections.abc import Callable
 from dataclasses import replace
 from typing import Any
@@ -12,8 +13,10 @@ from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QApplication, QInputDialog, QSystemTrayIcon
 
 from snaptext.config import Settings
+from snaptext.core.capture import CaptureService, ensure_dpi_awareness
 from snaptext.logging_setup import setup_logging
 from snaptext.services import startup as startup_service
+from snaptext.services.capture_flow import CaptureFlow
 from snaptext.services.hotkey import HotkeyError, HotkeyService
 from snaptext.services.hotkey_spec import register_with_prompt
 from snaptext.services.settings import SettingsService
@@ -41,6 +44,8 @@ class AppController(QObject):
         *,
         prompt_hotkey: PromptFn | None = None,
         startup_module: Any = startup_service,
+        capture_flow: CaptureFlow | None = None,
+        clock: Callable[[], float] = time.perf_counter,
     ) -> None:
         super().__init__(tray)
         self._app = app
@@ -50,12 +55,16 @@ class AppController(QObject):
         self._prompt_hotkey = prompt_hotkey or self._prompt_for_hotkey
         self._startup = startup_module
         self._startup_error: str | None = None
+        self._capture_flow = capture_flow
+        self._clock = clock
         self._shutdown = False
 
         tray.capture_requested.connect(self._on_capture_requested)
         tray.open_requested.connect(self._on_open_requested)
         tray.settings_requested.connect(self._on_settings_requested)
         hotkey_service.triggered.connect(self._on_hotkey_triggered)
+        if capture_flow is not None:
+            capture_flow.error.connect(self._notify)
 
     @property
     def settings_service(self) -> SettingsService:
@@ -72,6 +81,10 @@ class AppController(QObject):
     @property
     def tray(self) -> TrayIcon:
         return self._tray
+
+    @property
+    def capture_flow(self) -> CaptureFlow | None:
+        return self._capture_flow
 
     @property
     def startup_error(self) -> str | None:
@@ -111,6 +124,8 @@ class AppController(QObject):
         if self._shutdown:
             return
         self._shutdown = True
+        if self._capture_flow is not None:
+            self._capture_flow.cancel()
         self._hotkey.close()
 
     def _apply_hotkey(self, spec: str) -> str | None:
@@ -152,6 +167,8 @@ class AppController(QObject):
     def _on_capture_requested(self) -> None:
         logger.info("capture requested from tray")
         self.capture_requested.emit()
+        if self._capture_flow is not None:
+            self._capture_flow.start()
 
     def _on_open_requested(self) -> None:
         logger.info("open requested from tray")
@@ -162,13 +179,17 @@ class AppController(QObject):
         self.settings_requested.emit()
 
     def _on_hotkey_triggered(self) -> None:
+        hotkey_at = self._clock()
         logger.info("global hotkey triggered")
         self.hotkey_triggered.emit()
+        if self._capture_flow is not None:
+            self._capture_flow.start(hotkey_at=hotkey_at)
 
 
 def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv if argv is None else argv)
     setup_logging()
+    ensure_dpi_awareness()
 
     from snaptext.single_instance import SingleInstanceGuard
 
@@ -184,8 +205,15 @@ def main(argv: list[str] | None = None) -> int:
 
     settings_service = SettingsService()
     hotkey_service = HotkeyService()
+    capture_flow = CaptureFlow(CaptureService())
     tray = TrayIcon(app)
-    controller = AppController(app, tray, settings_service, hotkey_service)
+    controller = AppController(
+        app,
+        tray,
+        settings_service,
+        hotkey_service,
+        capture_flow=capture_flow,
+    )
     tray.show()
     guard.activated.connect(
         lambda: tray.showMessage("SnapText", "SnapText is already running in the system tray.")

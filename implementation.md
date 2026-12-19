@@ -202,14 +202,16 @@ Instrument the pipeline the same way the PoC does; write a local-only perf log w
 
 ## 7. Phase 3 — Capture and selection overlay
 
-- [ ] **P3-01** `CaptureService`: grab the virtual desktop once per invocation; return image + origin.
-- [ ] **P3-02** One frameless, topmost overlay per `QScreen`, covering that screen's geometry.
-- [ ] **P3-03** Dim the frozen frame, crosshair cursor, live selection rectangle, `W × H` label.
-- [ ] **P3-04** Cancel on Escape / right-click; ignore selections under the minimum size.
-- [ ] **P3-05** Map selection coordinates to physical pixels correctly across mixed DPI and negative origins.
-- [ ] **P3-06** Constrain a drag to the screen it started on; show all overlays simultaneously.
-- [ ] **P3-07** Instrument and record hotkey → overlay latency.
+- [x] **P3-01** `CaptureService`: grab the virtual desktop once per invocation; return image + origin.
+- [x] **P3-02** One frameless, topmost overlay per `QScreen`, covering that screen's geometry.
+- [x] **P3-03** Dim the frozen frame, crosshair cursor, live selection rectangle, `W × H` label.
+- [x] **P3-04** Cancel on Escape / right-click; ignore selections under the minimum size.
+- [x] **P3-05** Map selection coordinates to physical pixels correctly across mixed DPI and negative origins.
+- [x] **P3-06** Constrain a drag to the screen it started on; show all overlays simultaneously.
+- [x] **P3-07** Instrument and record hotkey → overlay latency.
 - [ ] **P3-08** Manual test: 100/125/150/200% scaling, monitors left of and above primary.
+  - Automated tests cover 100–200% mapping and negative virtual origins; a physical
+    mixed-DPI multi-monitor pass is still required before checking this off.
 
 *Done when:* selection is pixel-accurate on a mixed-DPI multi-monitor setup and the overlay appears within budget.
 

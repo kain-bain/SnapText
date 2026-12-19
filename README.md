@@ -13,11 +13,12 @@ region, and the recognized text is copied to the clipboard automatically. All OC
 
 ## Status
 
-Phases 1–2 complete: project foundation (configuration, paths, logging, preprocessing, layout
-reconstruction, OCR engines, clipboard) plus the tray icon and menu, global hotkey with
-conflict recovery, launch-at-startup toggle, and close/minimize-to-tray hooks. Remaining phases
-(capture overlay, OCR pipeline, main window, history, settings dialog, packaging) follow the
-task list in `implementation.md`.
+Phases 1–3 implemented: project foundation (configuration, paths, logging, preprocessing, layout
+reconstruction, OCR engines, clipboard), tray icon and menu, global hotkey with conflict recovery,
+launch-at-startup toggle, close/minimize-to-tray hooks, plus virtual-desktop capture, per-screen
+selection overlays with mixed-DPI coordinate mapping, and hotkey-to-overlay latency logging.
+Remaining phases (OCR pipeline, main window, history, settings dialog, packaging) follow the task
+list in `implementation.md`.
 
 ## Repository layout
 
@@ -29,11 +30,13 @@ src/snaptext/         Application package
   logging_setup.py    Rotating file logging
   single_instance.py  QLocalServer single-instance guard
   core/               UI-independent processing
+    capture.py        mss virtual-desktop grab, monitor enumeration, DPI mapping
     preprocess.py     raw / basic / threshold image variants
     layout.py         Text cleanup and monospace indentation reconstruction
     clipboard.py      Qt clipboard + Win32 private clipboard
     ocr/              OcrEngine interface, Windows OCR, Tesseract
   services/           Runtime services
+    capture_flow.py   Capture → selection overlay flow + latency instrumentation
     hotkey.py         RegisterHotKey + native event filter (no polling)
     hotkey_spec.py    Hotkey parsing/formatting and conflict-prompt loop
     settings.py       Live settings load/persist/change notifications
@@ -41,6 +44,7 @@ src/snaptext/         Application package
     pipeline.py       Capture → OCR → clipboard (Phase 4)
     history.py        SQLite history (Phase 6)
   ui/                 PySide6 windows and tray
+    overlay.py        Per-screen frameless selection overlays
     tray.py           Tray icon/menu + close/minimize-to-tray behavior
 tests/unit/           Fast cross-platform unit tests (+ Windows-only Qt/hotkey tests)
 tests/integration/    Real OCR engine tests (Windows)

@@ -9,6 +9,8 @@ import pytest
 
 pytest.importorskip("PySide6")
 
+from PySide6.QtCore import QObject, Signal  # noqa: E402
+
 from snaptext.app import AppController  # noqa: E402
 from snaptext.config import Settings, load_settings, save_settings  # noqa: E402
 from snaptext.services.hotkey import HotkeyService  # noqa: E402
@@ -70,6 +72,22 @@ class FakeTray(TrayIcon):
         self.messages.append(args)
 
 
+class FakeCaptureFlow(QObject):
+    error = Signal(str)
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.starts: list[float | None] = []
+        self.cancel_calls = 0
+
+    def start(self, hotkey_at: float | None = None) -> bool:
+        self.starts.append(hotkey_at)
+        return True
+
+    def cancel(self) -> None:
+        self.cancel_calls += 1
+
+
 def _make_controller(
     qt_app,
     tmp_path: Path,
@@ -77,6 +95,8 @@ def _make_controller(
     *,
     prompt=None,
     startup: FakeStartup | None = None,
+    capture_flow: FakeCaptureFlow | None = None,
+    clock=None,
 ):
     path = tmp_path / "settings.json"
     if settings is not None:
@@ -84,6 +104,9 @@ def _make_controller(
     tray = FakeTray(qt_app)
     service = SettingsService(path)
     hotkey = HotkeyService()
+    kwargs = {}
+    if clock is not None:
+        kwargs["clock"] = clock
     controller = AppController(
         qt_app,
         tray,
@@ -91,6 +114,8 @@ def _make_controller(
         hotkey,
         prompt_hotkey=prompt,
         startup_module=startup or FakeStartup(),
+        capture_flow=capture_flow,
+        **kwargs,
     )
     return controller, tray, service, hotkey, path
 
@@ -251,6 +276,29 @@ def test_tray_and_hotkey_signals_forward_to_controller(qt_app, tmp_path: Path) -
         assert events == ["capture", "open", "settings", "hotkey"]
     finally:
         controller.shutdown()
+
+
+def test_capture_flow_receives_hotkey_timestamp_and_tray_capture(qt_app, tmp_path: Path) -> None:
+    flow = FakeCaptureFlow()
+    settings = Settings(hotkey=TEST_A, notifications=True)
+    controller, tray, service, hotkey, path = _make_controller(
+        qt_app, tmp_path, settings, capture_flow=flow, clock=lambda: 42.5
+    )
+    try:
+        controller.start()
+        assert controller.capture_flow is flow
+        hotkey.triggered.emit()
+        assert flow.starts == [42.5]
+
+        tray.capture_action.trigger()
+        assert flow.starts == [42.5, None]
+
+        flow.error.emit("Could not capture the screen: locked")
+        assert any("Could not capture" in message[1] for message in tray.messages)
+    finally:
+        controller.shutdown()
+        controller.shutdown()
+    assert flow.cancel_calls == 1
 
 
 def test_shutdown_unregisters_hotkey(qt_app, tmp_path: Path) -> None:
